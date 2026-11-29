@@ -33,7 +33,7 @@ def obtener_ocupacion_por_funcion(conexion, filtros):
             COUNT(
                 DISTINCT CASE
                     WHEN c.estado = 'confirmada'
-                     AND e.estado IN ('vigente', 'utilizada')
+                     AND e.estado IN ('emitida', 'utilizada')
                     THEN e.id
                 END
             ) AS butacas_vendidas,
@@ -87,7 +87,7 @@ def obtener_ocupacion_por_pelicula(conexion, filtros):
                 COUNT(
                     DISTINCT CASE
                         WHEN c.estado = 'confirmada'
-                         AND e.estado IN ('vigente', 'utilizada')
+                         AND e.estado IN ('emitida', 'utilizada')
                         THEN e.id
                     END
                 ) AS butacas_vendidas
@@ -154,7 +154,7 @@ def obtener_ventas_por_franja(conexion, filtros):
 
     condiciones.append("c.estado = 'confirmada'")
     condiciones.append(
-        "e.estado IN ('vigente', 'utilizada')"
+        "e.estado IN ('emitida', 'utilizada')"
     )
 
     where = f"WHERE {' AND '.join(condiciones)}"
@@ -215,7 +215,7 @@ def obtener_total_cancelaciones(conexion, filtros):
     cursor = conexion.cursor(dictionary=True)
     try:
         cursor.execute(consulta, tuple(parametros))
-        return cursor.fetchone()
+        return cursor.fetchall()
     finally:
         cursor.close()
 
@@ -246,6 +246,6 @@ def obtener_funciones_canceladas(conexion, filtros):
     cursor = conexion.cursor(dictionary=True)
     try:
         cursor.execute(consulta, tuple(parametros))
-        return cursor.fetchone()
+        return cursor.fetchall()
     finally:
         cursor.close()

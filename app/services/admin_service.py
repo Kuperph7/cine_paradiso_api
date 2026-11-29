@@ -342,12 +342,14 @@ def _serializar_ocupacion_pelicula(pelicula):
 
     return {
         "pelicula_id": int(pelicula["pelicula_id"]),
+        "titulo": pelicula["titulo"],
         "butacas_vendidas": vendidas,
         "capacidad_total_funciones": capacidad,
         "porcentaje": _calcular_porcentaje(
             vendidas,
             capacidad,
         ),
+        
     }
 
 
