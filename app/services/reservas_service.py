@@ -46,6 +46,9 @@ from app.services.servicios_service import (
     obtener_config_estacionamiento,
 )
 
+from app.integrations.email import enviar_correo_compra
+
+import logging
 
 ESTADOS_CON_BLOQUEO = {"retenida", "pago_en_proceso", "reservada"}
 
@@ -594,7 +597,16 @@ def simular_pago(reserva_id, usuario_id, resultado_pago):
         compra = buscar_compra_por_id(conexion, reserva["compra_id"])
 
         resultado = _completar_compra(conexion, compra)
+
         conexion.commit()
+
+        try:
+            enviar_correo_compra(conexion, reserva["compra_id"])
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "No se pudo enviar el recibo por correo de la compra %s",
+                reserva["compra_id"],
+            )
 
         enviar_correo_compra_confirmada(usuario_id, resultado)
 
