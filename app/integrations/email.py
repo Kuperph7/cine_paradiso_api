@@ -123,7 +123,7 @@ def enviar_correo_compra(conn, compra_id):
         datos_compra = cursor.fetchone()
 
         if not datos_compra:
-            return
+            return False
 
         #Consultar las butacas compradas (solo fila y número para el recibo)
         query_butacas = """
@@ -217,9 +217,12 @@ def enviar_correo_compra(conn, compra_id):
     </div>
     """
 
-    #Configurar y enviar el correo por SMTP (Gmail)
-    remitente = os.getenv("MAIL_USER")
-    password_app = os.getenv("MAIL_PASSWORD")
+    #Configurar y enviar el correo
+    smtp_host = os.getenv("SMTP_HOST", "127.0.0.1")
+    smtp_port = int(os.getenv("SMTP_PORT", "1025"))
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_password = os.getenv("SMTP_PASSWORD")
+    remitente = os.getenv("SMTP_FROM") or smtp_user or "entradas@cineparadiso.local"
 
     mensaje = MIMEMultipart("alternative")
     mensaje["Subject"] = f"Recibo de compra #{datos_compra['compra_id']} - {datos_compra['pelicula']}"
@@ -227,9 +230,14 @@ def enviar_correo_compra(conn, compra_id):
     mensaje["To"] = datos_compra["cliente_email"]
     mensaje.attach(MIMEText(html, "html"))
 
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
-        server.login(remitente, password_app)
-        server.send_message(mensaje)
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as servidor:
+        if os.getenv("SMTP_STARTTLS", "false").lower() == "true":
+            servidor.starttls()
+        if smtp_user and smtp_password:
+            servidor.login(smtp_user, smtp_password)
+        servidor.send_message(mensaje)
+
+    return True
 
 def _enviar_mensaje_html(destinatario, asunto, html):
     """Envía un correo HTML usando la configuración SMTP del proyecto o Gmail."""
@@ -268,6 +276,13 @@ def _enviar_mensaje_html(destinatario, asunto, html):
 
 def enviar_correo_registro(destinatario, nombre_usuario):
     """Envía un correo electrónico de confirmación cuando un usuario se registra con éxito."""
+
+    smtp_host = os.getenv("SMTP_HOST", "127.0.0.1")
+    smtp_port = int(os.getenv("SMTP_PORT", "1025"))
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_password = os.getenv("SMTP_PASSWORD")
+    remitente = os.getenv("SMTP_FROM") or smtp_user or "entradas@cineparadiso.local"
+
     html = f"""
     <div style="background-color: #a7bac8 ; padding: 30px 15px; width: 100%; box-sizing: border-box;">
         <div style="font-family: Arial, sans-serif; max-width: 550px; margin: 0 auto; text-align: center; color: #102044;">
@@ -286,11 +301,20 @@ def enviar_correo_registro(destinatario, nombre_usuario):
         </div>
     </div>
     """
-    return _enviar_mensaje_html(
-        destinatario,
-        "¡Registro exitoso! Bienvenido/a a Cine Paradiso",
-        html,
-    )
+    mensaje = MIMEMultipart("alternative")
+    mensaje["Subject"] = "¡Registro exitoso! Bienvenido/a a Cine Paradiso"
+    mensaje["From"] = remitente
+    mensaje["To"] = destinatario
+    mensaje.attach(MIMEText(html, "html"))
+
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as servidor:
+        if os.getenv("SMTP_STARTTLS", "false").lower() == "true":
+            servidor.starttls()
+        if smtp_user and smtp_password:
+            servidor.login(smtp_user, smtp_password)
+        servidor.send_message(mensaje)
+
+    return True
 
 
 def enviar_correo_recuperacion_password(
