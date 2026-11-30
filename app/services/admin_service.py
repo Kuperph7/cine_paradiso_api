@@ -8,7 +8,6 @@ from app.db import get_db_connection
 from app.errors import respuesta_error, es_respuesta_error
 from app.integrations.peliculas_api import buscar_peliculas as buscar_en_tmdb
 from app.integrations.peliculas_api import obtener_pelicula as obtener_de_tmdb
-from app.repositories import servicios_repository
 from app.repositories.peliculas_repository import (
     actualizar_pelicula as guardar_cambios_pelicula,
     buscar_pelicula_por_id,
@@ -45,72 +44,6 @@ CATEGORIAS_TMDB = {
     99: "Documental",
     10749: "Romance",
 }
-
-def listar_servicios():
-    """Lista todos los servicios adicionales."""
-    servicios = servicios_repository.obtener_todos_los_servicios()
-    for servicio in servicios:
-        servicio["activo"] = bool(servicio["activo"])
-    return {"servicios": servicios}
-
-
-def crear_servicio(data):
-    """Crea un nuevo servicio adicional verificando que no exista duplicación."""
-    nombre = data["nombre"].strip()
-    if servicios_repository.obtener_servicio_por_nombre(nombre):
-        return respuesta_error(
-            409,
-            "CONFLICTO_SERVICIO",
-            "Servicio existente",
-            "Ya existe un servicio con ese nombre.",
-        )
-
-    descripcion = data.get("descripcion", "").strip()
-    precio = data["precio"]
-    nuevo_id = servicios_repository.crear_servicio(nombre, descripcion, precio, activo=True)
-    return {
-        "id": nuevo_id,
-        "mensaje": "Servicio creado exitosamente"
-    }
-
-
-def modificar_servicio(servicio_id, data):
-    """Actualiza la información de un servicio verificando su existencia."""
-    servicio = servicios_repository.obtener_servicio_por_id(servicio_id)
-    if not servicio:
-        return respuesta_error(
-            404,
-            "SERVICIO_NO_ENCONTRADO",
-            "Servicio no encontrado",
-            "El servicio especificado no existe.",
-        )
-
-    campos = {}
-    if "nombre" in data:
-        campos["nombre"] = data["nombre"].strip()
-    if "descripcion" in data:
-        campos["descripcion"] = data["descripcion"].strip()
-    if "precio" in data:
-        campos["precio"] = data["precio"]
-
-    if campos:
-        servicios_repository.actualizar_servicio(servicio_id, campos)
-
-
-def eliminar_servicio(servicio_id):
-    """Desactiva lógicamente un servicio verificando su existencia."""
-    servicio = servicios_repository.obtener_servicio_por_id(servicio_id)
-    if not servicio:
-        return respuesta_error(
-            404,
-            "SERVICIO_NO_ENCONTRADO",
-            "Servicio no encontrado",
-            "El servicio especificado no existe.",
-        )
-
-    servicios_repository.dar_de_baja_servicio(servicio_id)
-
-
 
 
 def _serializar_pelicula(pelicula):

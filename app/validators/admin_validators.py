@@ -15,48 +15,6 @@ ZONA_HORARIA = ZoneInfo("America/Argentina/Buenos_Aires")
 FUNCTION_STATES = frozenset({"programada", "cancelada"})
 DEFAULT_FUNCTION_STATE = "programada"
 
-def validar_creacion_servicio(data):
-    """Valida los campos obligatorios y tipos para crear un servicio."""
-    if not data or not isinstance(data, dict):
-        return validation_error("El cuerpo de la solicitud debe ser un JSON válido.")
-
-    nombre = data.get("nombre")
-    if not nombre or not isinstance(nombre, str) or not nombre.strip():
-        return validation_error("El campo 'nombre' es obligatorio y no puede estar vacío.")
-
-    precio = data.get("precio")
-    if isinstance(precio, bool) or not isinstance(precio, int) or precio < 0:
-        return validation_error("El campo 'precio' debe ser un número entero mayor o igual a 0.")
-
-    descripcion = data.get("descripcion")
-    if descripcion is not None and not isinstance(descripcion, str):
-        return validation_error("El campo 'descripcion' debe ser una cadena de texto.")
-
-
-def validar_actualizacion_servicio(data):
-    """Valida los campos a modificar de un servicio existente."""
-    if not data or not isinstance(data, dict):
-        return validation_error("El cuerpo de la solicitud debe ser un JSON válido.")
-
-    campos_validos = {"nombre", "descripcion", "precio"}
-    if not any(campo in data for campo in campos_validos):
-        return validation_error("Debe proporcionar al menos un campo válido para actualizar.")
-
-    if "nombre" in data:
-        nombre = data["nombre"]
-        if not isinstance(nombre, str) or not nombre.strip():
-            return validation_error("El campo 'nombre' no puede estar vacío.")
-
-    if "precio" in data:
-        precio = data["precio"]
-        if isinstance(precio, bool) or not isinstance(precio, int) or precio < 0:
-            return validation_error("El campo 'precio' debe ser un número entero mayor o igual a 0.")
-
-    if "descripcion" in data:
-        descripcion = data["descripcion"]
-        if not isinstance(descripcion, str):
-            return validation_error("El campo 'descripcion' debe ser una cadena de texto.")
-
 
 def validar_entrada_qr_request(data):
     """Valida que el cuerpo del request incluya codigo_qr."""
