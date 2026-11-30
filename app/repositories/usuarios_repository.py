@@ -60,3 +60,17 @@ def actualizar_password_usuario(usuario_id, password_hash):
     finally:
         cursor.close()
         conn.close()
+
+def actualizar_nombre_usuario(usuario_id, nombre):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        query = "UPDATE usuarios SET nombre = %s WHERE id = %s"
+        cursor.execute(query, (nombre, usuario_id))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()

@@ -169,3 +169,18 @@ def restablecer_password(data):
     return {
         "mensaje": "Tu contraseña ha sido actualizada correctamente. Ya podés iniciar sesión.",
     }
+
+def actualizar_nombre_perfil(usuario_id, nombre):
+    nombre = nombre.strip()
+
+    usuario = usuarios_repository.obtener_usuario_por_id(usuario_id)
+    if not usuario:
+        return respuesta_error(
+            404,
+            "USUARIO_NO_ENCONTRADO",
+            "Usuario no encontrado",
+            "El usuario asociado al token no existe.",
+        )
+
+    usuarios_repository.actualizar_nombre_usuario(usuario_id, nombre)
+    return obtener_perfil_usuario(usuario_id)

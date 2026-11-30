@@ -96,3 +96,17 @@ def validar_restablecimiento_password(data):
 
     if not isinstance(password, str) or len(password) < 6:
         return validation_error("La nueva contraseña debe tener al menos 6 caracteres.")
+
+def validar_actualizacion_perfil(data):
+    if not isinstance(data, dict):
+        return validation_error(
+            "El cuerpo de la solicitud debe ser un JSON válido."
+        )
+
+    nombre = data.get("nombre")
+    if not isinstance(nombre, str) or not nombre.strip():
+        return validation_error(
+            "El nombre debe ser un texto no vacío."
+        )
+
+    return None

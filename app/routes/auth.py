@@ -5,6 +5,7 @@ from app.validators.auth_validators import (
     validar_login_usuario,
     validar_solicitud_recuperacion,
     validar_restablecimiento_password,
+    validar_actualizacion_perfil
 )
 from app.security import requerir_usuario_autenticado
 from app.services.auth_service import (
@@ -13,6 +14,7 @@ from app.services.auth_service import (
     obtener_perfil_usuario,
     solicitar_recuperacion_password,
     restablecer_password,
+    actualizar_nombre_perfil
 )
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -86,4 +88,24 @@ def cambiar_password_recuperada():
     resultado = restablecer_password(data)
     if es_respuesta_error(resultado):
         return resultado
+    return jsonify(resultado), 200
+
+@auth_bp.patch("/perfil")
+def actualizar_perfil():
+    identidad = requerir_usuario_autenticado()
+    if es_respuesta_error(identidad):
+        return identidad
+
+    datos = request.get_json(silent=True)
+    error = validar_actualizacion_perfil(datos)
+    if es_respuesta_error(error):
+        return error
+
+    resultado = actualizar_nombre_perfil(
+        identidad["usuario_id"],
+        datos["nombre"],
+    )
+    if es_respuesta_error(resultado):
+        return resultado
+
     return jsonify(resultado), 200
