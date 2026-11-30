@@ -15,6 +15,7 @@ from app.repositories.compras_repository import (
     buscar_compra_por_id,
     buscar_ocupaciones_butacas,
     cancelar_compra as guardar_cancelacion_compra,
+    cancelar_reservas_estacionamiento,
     crear_compra as insertar_compra,
     liberar_butacas_compra,
     listar_compras as consultar_compras_repository,
@@ -337,6 +338,7 @@ def cancelar_compra(compra_id, usuario_id, es_administrador, motivo=None):
         guardar_cancelacion_compra(conexion, compra_id, motivo)
         cancelar_entradas_compra(conexion, compra_id)
         liberar_butacas_compra(conexion, compra_id)
+        cancelar_reservas_estacionamiento(conexion, compra_id)
         compra = buscar_compra_por_id(conexion, compra_id)
         resultado = _completar_compra(conexion, compra)
         conexion.commit()

@@ -1,7 +1,7 @@
 """Reservas temporales y resolución de pagos simulados."""
 
 import uuid
-from datetime import timezone
+from datetime import timedelta, timezone
 
 from mysql.connector import IntegrityError
 
@@ -16,6 +16,7 @@ from app.repositories.compras_repository import (
     confirmar_compra as confirmar_compra_repository,
     contar_estacionamientos_ocupados,
     crear_compra,
+    crear_reservas_estacionamiento,
     listar_servicios_compra,
 )
 from app.repositories.entradas_repository import crear_entrada
@@ -85,6 +86,7 @@ def _buscar_servicio_estacionamiento(conexion, servicios):
 def _validar_estacionamiento(
     conexion,
     servicios,
+    cantidad_entradas,
     funcion_id=None,
     excluir_compra_id=None,
 ):
@@ -92,6 +94,18 @@ def _validar_estacionamiento(
     estacionamiento = _buscar_servicio_estacionamiento(conexion, servicios)
     if estacionamiento is None:
         return None
+
+    solicitados = int(estacionamiento["cantidad"])
+    limite_entradas = int(cantidad_entradas)
+    if solicitados > limite_entradas:
+        etiqueta = "lugar" if limite_entradas == 1 else "lugares"
+        return respuesta_error(
+            400,
+            "LIMITE_ESTACIONAMIENTO_EXCEDIDO",
+            "Límite de estacionamiento excedido",
+            f"Solo podés reservar hasta {limite_entradas} {etiqueta} de "
+            "estacionamiento (máximo 1 por cada entrada comprada).",
+        )
 
     servicio_id = int(estacionamiento["servicio_id"])
     ocupados = contar_estacionamientos_ocupados(
@@ -101,7 +115,6 @@ def _validar_estacionamiento(
         funcion_id=funcion_id,
         excluir_compra_id=excluir_compra_id,
     )
-    solicitados = int(estacionamiento["cantidad"])
     disponibles = max(0, config["capacidad_maxima"] - ocupados)
 
     if solicitados > disponibles:
@@ -407,6 +420,7 @@ def iniciar_pago(reserva_id, usuario_id, datos, idempotencia):
         error = _validar_estacionamiento(
             conexion,
             servicios,
+            cantidad_entradas=len(butacas),
             funcion_id=funcion["id"],
         )
         if es_respuesta_error(error):
@@ -558,13 +572,18 @@ def simular_pago(reserva_id, usuario_id, resultado_pago):
             conexion,
             reserva["compra_id"],
         )
-        if any(
-            es_servicio_estacionamiento(servicio)
-            for servicio in servicios_compra
-        ):
+        estacionamiento_compra = None
+        for servicio in servicios_compra:
+            if estacionamiento_compra is None and es_servicio_estacionamiento(
+                servicio
+            ):
+                estacionamiento_compra = servicio
+
+        if estacionamiento_compra is not None:
             error = _validar_estacionamiento(
                 conexion,
                 servicios_compra,
+                cantidad_entradas=len(butacas),
                 funcion_id=funcion["id"],
                 excluir_compra_id=reserva["compra_id"],
             )
@@ -582,6 +601,21 @@ def simular_pago(reserva_id, usuario_id, resultado_pago):
                 "PAGO_FINALIZADO",
                 "El pago ya fue finalizado",
                 "La compra pendiente cambió de estado.",
+            )
+
+        if estacionamiento_compra is not None:
+            config_estacionamiento = obtener_config_estacionamiento()
+            fecha_inicio_estacionamiento = funcion["fecha_hora"]
+            fecha_fin_estacionamiento = (
+                fecha_inicio_estacionamiento
+                + timedelta(seconds=config_estacionamiento["duracion_segundos"])
+            )
+            crear_reservas_estacionamiento(
+                conexion,
+                reserva["compra_id"],
+                fecha_inicio_estacionamiento,
+                fecha_fin_estacionamiento,
+                int(estacionamiento_compra["cantidad"]),
             )
 
         precio_entrada = int(funcion["precio"])
