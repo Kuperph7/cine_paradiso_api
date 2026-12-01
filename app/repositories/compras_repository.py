@@ -154,6 +154,50 @@ def agregar_servicios_compra(conexion, compra_id, servicios):
         cursor.close()
 
 
+def crear_reservas_estacionamiento(
+    conexion,
+    compra_id,
+    fecha_inicio,
+    fecha_fin,
+    cantidad,
+):
+    """Registra las plazas de estacionamiento ocupadas para una compra confirmada."""
+    consulta = """
+        INSERT INTO reservas_estacionamiento (
+            compra_id,
+            fecha_inicio,
+            fecha_fin,
+            estado
+        )
+        VALUES (%s, %s, %s, 'ocupado')
+    """
+    parametros = [
+        (compra_id, fecha_inicio, fecha_fin)
+        for _ in range(int(cantidad))
+    ]
+    if not parametros:
+        return
+    cursor = conexion.cursor()
+    try:
+        cursor.executemany(consulta, parametros)
+    finally:
+        cursor.close()
+
+
+def cancelar_reservas_estacionamiento(conexion, compra_id):
+    """Marca como canceladas las reservas de estacionamiento asociadas a una compra."""
+    consulta = """
+        UPDATE reservas_estacionamiento
+        SET estado = 'cancelado'
+        WHERE compra_id = %s
+    """
+    cursor = conexion.cursor()
+    try:
+        cursor.execute(consulta, (compra_id,))
+    finally:
+        cursor.close()
+
+
 def contar_estacionamientos_ocupados(
     conexion,
     servicio_id,

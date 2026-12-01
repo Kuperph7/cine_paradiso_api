@@ -169,19 +169,31 @@ def buscar_funcion_por_id(conexion, funcion_id, bloquear=False):
 
 # Verificar si una sala ya tiene una funcion en ese horario
 def existe_funcion_en_horario(
-    conexion, sala_id, fecha_hora, excluir_id=None
+    conexion,
+    sala_id,
+    fecha_hora,
+    duracion_minutos,
+    excluir_id=None,
 ):
     consulta = """
-        SELECT id
-        FROM funciones
-        WHERE sala_id = %s
-          AND fecha_hora = %s
+        SELECT f.id
+        FROM funciones AS f
+        JOIN peliculas AS p ON p.id = f.pelicula_id
+        WHERE f.sala_id = %s
+          AND f.estado = 'programada'
+          AND f.fecha_hora < DATE_ADD(%s, INTERVAL %s MINUTE)
+          AND DATE_ADD(f.fecha_hora, INTERVAL p.duracion_minutos MINUTE) > %s
     """
 
-    parametros = [sala_id, fecha_hora]
+    parametros = [
+        sala_id,
+        fecha_hora,
+        duracion_minutos,
+        fecha_hora,
+    ]
 
     if excluir_id is not None:
-        consulta += " AND id <> %s"
+        consulta += " AND f.id <> %s"
         parametros.append(excluir_id)
 
     consulta += " LIMIT 1"
@@ -192,7 +204,6 @@ def existe_funcion_en_horario(
         return cursor.fetchone() is not None
     finally:
         cursor.close()
-
 
 # Crear una nueva funcion
 def crear_funcion(conexion, datos):

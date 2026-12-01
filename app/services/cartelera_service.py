@@ -224,8 +224,8 @@ def _validar_sala(conexion, sala_id):
         )
 
 
-def _validar_horario(conexion, sala_id, fecha_hora, excluir_id=None):
-    if existe_funcion_en_horario(conexion, sala_id, fecha_hora, excluir_id):
+def _validar_horario(conexion, sala_id, fecha_hora, duracion_minutos, excluir_id=None):
+    if existe_funcion_en_horario(conexion, sala_id, fecha_hora, duracion_minutos, excluir_id):
         return respuesta_error(
             409,
             "HORARIO_NO_DISPONIBLE",
@@ -288,10 +288,17 @@ def crear_funcion(datos):
         datos_db = dict(datos)
         datos_db["fecha_hora"] = _fecha_para_base(datos["fecha_hora"])
 
+        pelicula = buscar_pelicula_por_id(
+            conexion,
+            datos_db["pelicula_id"],
+        )
+        duracion_minutos = int(pelicula["duracion_minutos"])
+
         error = _validar_horario(
             conexion,
             datos_db["sala_id"],
-            datos_db["fecha_hora"]
+            datos_db["fecha_hora"],
+            duracion_minutos,
         )
         if es_respuesta_error(error):
             return error
@@ -375,10 +382,17 @@ def actualizar_funcion(funcion_id, cambios):
         )
 
         if cambio_de_horario or cambios.get("estado") == "programada":
+            pelicula = buscar_pelicula_por_id(
+                conexion,
+                datos_finales["pelicula_id"],
+            )
+            duracion_minutos = int(pelicula["duracion_minutos"])
+
             error = _validar_horario(
                 conexion,
                 datos_finales["sala_id"],
                 datos_finales["fecha_hora"],
+                duracion_minutos,
                 excluir_id=funcion_id,
             )
             if es_respuesta_error(error):

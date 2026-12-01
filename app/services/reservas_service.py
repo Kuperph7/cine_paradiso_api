@@ -1,7 +1,7 @@
 """Reservas temporales y resolución de pagos simulados."""
 
 import uuid
-from datetime import timezone
+from datetime import timedelta, timezone
 
 from mysql.connector import IntegrityError
 
@@ -16,6 +16,7 @@ from app.repositories.compras_repository import (
     confirmar_compra as confirmar_compra_repository,
     contar_estacionamientos_ocupados,
     crear_compra,
+    crear_reservas_estacionamiento,
     listar_servicios_compra,
 )
 from app.repositories.entradas_repository import crear_entrada
@@ -41,38 +42,79 @@ from app.services.compras_service import (
     _validar_funcion,
     enviar_correo_compra_confirmada,
 )
-from app.services.servicios_service import obtener_config_estacionamiento
+from app.services.servicios_service import (
+    es_servicio_estacionamiento,
+    obtener_config_estacionamiento,
+)
 
+from app.integrations.email import enviar_correo_compra
+
+import logging
 
 ESTADOS_CON_BLOQUEO = {"retenida", "pago_en_proceso", "reservada"}
+
+
+def _buscar_servicio_estacionamiento(conexion, servicios):
+    """Encuentra el servicio de estacionamiento entre los seleccionados por su nombre."""
+    if not servicios:
+        return None
+
+    servicio_ids = []
+    for servicio in servicios:
+        servicio_ids.append(int(servicio["servicio_id"]))
+
+    catalogo = buscar_servicios_por_ids(conexion, servicio_ids)
+    estacionamiento_id = None
+    for item in catalogo:
+        if estacionamiento_id is None and es_servicio_estacionamiento(item):
+            estacionamiento_id = int(item["id"])
+
+    if estacionamiento_id is None:
+        return None
+
+    estacionamiento_seleccionado = None
+    for servicio in servicios:
+        if (
+            estacionamiento_seleccionado is None
+            and int(servicio["servicio_id"]) == estacionamiento_id
+        ):
+            estacionamiento_seleccionado = servicio
+
+    return estacionamiento_seleccionado
 
 
 def _validar_estacionamiento(
     conexion,
     servicios,
+    cantidad_entradas,
     funcion_id=None,
     excluir_compra_id=None,
 ):
     config = obtener_config_estacionamiento()
-    estacionamiento = next(
-        (
-            servicio
-            for servicio in servicios
-            if int(servicio["servicio_id"]) == config["servicio_id"]
-        ),
-        None,
-    )
+    estacionamiento = _buscar_servicio_estacionamiento(conexion, servicios)
     if estacionamiento is None:
         return None
 
+    solicitados = int(estacionamiento["cantidad"])
+    limite_entradas = int(cantidad_entradas)
+    if solicitados > limite_entradas:
+        etiqueta = "lugar" if limite_entradas == 1 else "lugares"
+        return respuesta_error(
+            400,
+            "LIMITE_ESTACIONAMIENTO_EXCEDIDO",
+            "Límite de estacionamiento excedido",
+            f"Solo podés reservar hasta {limite_entradas} {etiqueta} de "
+            "estacionamiento (máximo 1 por cada entrada comprada).",
+        )
+
+    servicio_id = int(estacionamiento["servicio_id"])
     ocupados = contar_estacionamientos_ocupados(
         conexion,
-        config["servicio_id"],
+        servicio_id,
         config["duracion_segundos"],
         funcion_id=funcion_id,
         excluir_compra_id=excluir_compra_id,
     )
-    solicitados = int(estacionamiento["cantidad"])
     disponibles = max(0, config["capacidad_maxima"] - ocupados)
 
     if solicitados > disponibles:
@@ -378,6 +420,7 @@ def iniciar_pago(reserva_id, usuario_id, datos, idempotencia):
         error = _validar_estacionamiento(
             conexion,
             servicios,
+            cantidad_entradas=len(butacas),
             funcion_id=funcion["id"],
         )
         if es_respuesta_error(error):
@@ -529,18 +572,18 @@ def simular_pago(reserva_id, usuario_id, resultado_pago):
             conexion,
             reserva["compra_id"],
         )
-        config_estacionamiento = obtener_config_estacionamiento()
-        if any(
-            int(servicio["servicio_id"]) == config_estacionamiento["servicio_id"]
-            for servicio in servicios_compra
-        ):
-            buscar_servicios_por_ids(
-                conexion,
-                [config_estacionamiento["servicio_id"]],
-            )
+        estacionamiento_compra = None
+        for servicio in servicios_compra:
+            if estacionamiento_compra is None and es_servicio_estacionamiento(
+                servicio
+            ):
+                estacionamiento_compra = servicio
+
+        if estacionamiento_compra is not None:
             error = _validar_estacionamiento(
                 conexion,
                 servicios_compra,
+                cantidad_entradas=len(butacas),
                 funcion_id=funcion["id"],
                 excluir_compra_id=reserva["compra_id"],
             )
@@ -560,6 +603,21 @@ def simular_pago(reserva_id, usuario_id, resultado_pago):
                 "La compra pendiente cambió de estado.",
             )
 
+        if estacionamiento_compra is not None:
+            config_estacionamiento = obtener_config_estacionamiento()
+            fecha_inicio_estacionamiento = funcion["fecha_hora"]
+            fecha_fin_estacionamiento = (
+                fecha_inicio_estacionamiento
+                + timedelta(seconds=config_estacionamiento["duracion_segundos"])
+            )
+            crear_reservas_estacionamiento(
+                conexion,
+                reserva["compra_id"],
+                fecha_inicio_estacionamiento,
+                fecha_fin_estacionamiento,
+                int(estacionamiento_compra["cantidad"]),
+            )
+
         precio_entrada = int(funcion["precio"])
         for butaca in butacas:
             crear_entrada(
@@ -573,7 +631,16 @@ def simular_pago(reserva_id, usuario_id, resultado_pago):
         compra = buscar_compra_por_id(conexion, reserva["compra_id"])
 
         resultado = _completar_compra(conexion, compra)
+
         conexion.commit()
+
+        try:
+            enviar_correo_compra(conexion, reserva["compra_id"])
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "No se pudo enviar el recibo por correo de la compra %s",
+                reserva["compra_id"],
+            )
 
         enviar_correo_compra_confirmada(usuario_id, resultado)
 

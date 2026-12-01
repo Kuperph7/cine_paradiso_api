@@ -16,10 +16,6 @@ from app.services.admin_service import (
     listar_peliculas as listar_peliculas_service,
     obtener_estadisticas as obtener_estadisticas_service,
     obtener_pelicula_externa as obtener_pelicula_externa_service,
-    listar_servicios,
-    crear_servicio,
-    modificar_servicio,
-    eliminar_servicio,
 )
 from app.validators.admin_validators import (
     validar_actualizacion_pelicula,
@@ -28,67 +24,10 @@ from app.validators.admin_validators import (
     validar_filtros_peliculas,
     validar_pelicula_id,
     validar_filtros_estadisticas,
-    validar_creacion_servicio,
-    validar_actualizacion_servicio,
     validar_entrada_qr_request,
 )
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
-
-@admin_bp.route("/servicios", methods=["GET"])
-def get_servicios():
-    """Retorna la lista de todos los servicios para el administrador."""
-    identidad = requerir_administrador()
-    if es_respuesta_error(identidad):
-        return identidad
-    resultado = listar_servicios()
-    if es_respuesta_error(resultado):
-        return resultado
-    return jsonify(resultado), 200
-
-
-@admin_bp.route("/servicios", methods=["POST"])
-def post_servicio():
-    """Registra un nuevo servicio adicional para todas las salas."""
-    identidad = requerir_administrador()
-    if es_respuesta_error(identidad):
-        return identidad
-    data = request.get_json()
-    error = validar_creacion_servicio(data)
-    if es_respuesta_error(error):
-        return error
-    resultado = crear_servicio(data)
-    if es_respuesta_error(resultado):
-        return resultado
-    return jsonify(resultado), 201
-
-
-@admin_bp.route("/servicios/<int:servicio_id>", methods=["PATCH"])
-def patch_servicio(servicio_id: int):
-    """Modifica los datos de un servicio adicional existente."""
-    identidad = requerir_administrador()
-    if es_respuesta_error(identidad):
-        return identidad
-    data = request.get_json()
-    error = validar_actualizacion_servicio(data)
-    if es_respuesta_error(error):
-        return error
-    resultado = modificar_servicio(servicio_id, data)
-    if es_respuesta_error(resultado):
-        return resultado
-    return "", 204
-
-
-@admin_bp.route("/servicios/<int:servicio_id>", methods=["DELETE"])
-def delete_servicio(servicio_id: int):
-    """Realiza la baja lógica de un servicio desactivándolo."""
-    identidad = requerir_administrador()
-    if es_respuesta_error(identidad):
-        return identidad
-    resultado = eliminar_servicio(servicio_id)
-    if es_respuesta_error(resultado):
-        return resultado
-    return "", 204
 
 
 @admin_bp.route("/entradas/validar", methods=["POST"])
@@ -102,7 +41,7 @@ def post_validar_entrada():
     if es_respuesta_error(error):
         return error
     resultado = validar_entrada_qr(
-        data["codigo_qr"].strip(), data["funcion_id"]
+        data["codigo_qr"].strip()
     )
     if es_respuesta_error(resultado):
         return resultado
